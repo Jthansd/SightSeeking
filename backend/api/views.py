@@ -1,4 +1,6 @@
 import json
+import logging
+import math
 
 from django.db import connection, transaction
 from django.http import JsonResponse
@@ -8,6 +10,52 @@ from django.views.decorators.csrf import csrf_exempt
 from .auth_views import get_token_user
 from .models import Animal_Sighting, Sighting, Species
 
+logger = logging.getLogger(__name__)
+
+# ============================================================
+# SIGHTING VALIDATION HELPERS
+# ============================================================
+
+def validate_coordinates(latitude, longitude):
+    """Validate and normalize sighting GPS coordinates."""
+
+    if isinstance(latitude, bool) or isinstance(longitude, bool):
+        raise ValueError("Coordinates must be valid numbers.")
+
+    try:
+        latitude = float(latitude)
+        longitude = float(longitude)
+    except (ValueError, TypeError, OverflowError):
+        raise ValueError("Coordinates must be valid numbers.")
+
+    if not math.isfinite(latitude) or not -90 <= latitude <= 90:
+        raise ValueError(
+            "Latitude must be between -90 and 90."
+        )
+
+    if not math.isfinite(longitude) or not -180 <= longitude <= 180:
+        raise ValueError(
+            "Longitude must be between -180 and 180."
+        )
+
+    return latitude, longitude
+
+def validate_animal_count(animal_count):
+    """Validate the number of animals in a sighting."""
+
+    if isinstance(animal_count, bool):
+        raise ValueError("Animal count must be a positive integer.")
+
+    if not isinstance(animal_count, int):
+        raise ValueError("Animal count must be a positive integer.")
+
+    if animal_count < 1:
+        raise ValueError("Animal count must be at least 1.")
+
+    if animal_count > 2147483647:
+        raise ValueError("Animal count exceeds the supported limit.")
+
+    return animal_count
 
 def health(request):
     return JsonResponse({"status": "ok"})
@@ -87,6 +135,21 @@ def sightings(request):
         try:
             data = json.loads(request.body)
 
+            # Ensure the request contains a JSON object
+            if not isinstance(data, dict):
+                return JsonResponse(
+                    {"error": "Request body must be a JSON object."},
+                    status=400
+                )
+
+            # Validate text field types
+            for field in ("species", "observedAt", "behavior", "notes"):
+                if not isinstance(data.get(field, ""), str):
+                    return JsonResponse(
+                        {"error": f"{field} must be a string."},
+                        status=400
+                    )
+
             species_name = data.get("species", "").strip()
             latitude = data.get("latitude")
             longitude = data.get("longitude")
@@ -94,9 +157,7 @@ def sightings(request):
                 data.get("observedAt", "")
             )
 
-            animal_count = int(
-                data.get("animalCount", 1)
-            )
+            animal_count = data.get("animalCount", 1)
 
             behavior = data.get(
                 "behavior",
@@ -117,6 +178,22 @@ def sightings(request):
                     {
                         "error":
                         "Species is required."
+                    },
+                    status=400
+                )
+
+            # Validate species common name length
+            max_name_length = Animal_Sighting._meta.get_field(
+                "common_name"
+            ).max_length
+
+            if len(species_name) > max_name_length:
+                return JsonResponse(
+                    {
+                        "error": (
+                            f"Species name must not exceed "
+                            f"{max_name_length} characters."
+                        )
                     },
                     status=400
                 )
@@ -148,14 +225,15 @@ def sightings(request):
                     status=400
                 )
 
-            if animal_count < 1:
-                return JsonResponse(
-                    {
-                        "error":
-                        "Animal count must be at least 1."
-                    },
-                    status=400
-                )
+            # Validate and normalize GPS coordinates
+            latitude, longitude = validate_coordinates(
+                latitude, longitude
+            )
+
+            # Validate animal count
+            animal_count = validate_animal_count(
+                animal_count
+            )
 
             valid_behaviors = {
                 choice[0]
@@ -179,6 +257,28 @@ def sightings(request):
                 common_name__iexact=species_name
             ).first()
 
+            # Validate scientific name length
+            scientific_name = (
+                species_record.scientific_name
+                if species_record
+                else ""
+            )
+
+            max_scientific_length = Animal_Sighting._meta.get_field(
+                "species"
+            ).max_length
+
+            if len(scientific_name) > max_scientific_length:
+                return JsonResponse(
+                    {
+                        "error": (
+                            "Scientific name exceeds the "
+                            "supported field length."
+                        )
+                    },
+                    status=400
+                )
+
             # ------------------------------------------------
             # Save sighting + animal sighting together
             # ------------------------------------------------
@@ -197,13 +297,8 @@ def sightings(request):
                         or f"{species_name} sighting"
                     ),
 
-                    locationLongitude=float(
-                        longitude
-                    ),
-
-                    locationLatitude=float(
-                        latitude
-                    ),
+                    locationLongitude=longitude,
+                    locationLatitude=latitude,
 
                     observed_at=observed_at,
 
@@ -221,11 +316,7 @@ def sightings(request):
 
                     common_name=species_name,
 
-                    species=(
-                        species_record.scientific_name
-                        if species_record
-                        else ""
-                    ),
+                    species=scientific_name,
 
                     species_record=species_record
                 )
@@ -259,12 +350,11 @@ def sightings(request):
                 status=400
             )
 
-        except Exception as error:
+        except Exception:
+            logger.exception("Failed to create sighting.")
+
             return JsonResponse(
-                {
-                    "error":
-                    str(error)
-                },
+                {"error": "An internal server error occurred."},
                 status=500
             )
 

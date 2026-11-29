@@ -10,6 +10,8 @@ urlpatterns = [
     path("auth/me/", auth_views.me),
     path("members/", views.members),
     path("sightings/", views.sightings),
+    path("sightings/mine/", views.my_sightings),
+    path("sightings/<int:sighting_id>/", views.sighting_detail),
     path("animal_sightings/", views.animal_sightings),
     path("vegetation_sightings/", views.vegetation_sightings),
     path("image/", views.image),

@@ -78,14 +78,24 @@ export default function ReportSightingPage() {
       return;
     }
 
+
+
     // Validate date and time
     if (!formData.observedAt) {
       setError("Please enter the date and time of the sighting.");
       return;
     }
 
+    const observedAt = new Date(formData.observedAt);
+
+    if (!Number.isFinite(observedAt.getTime())) {
+      setError("Please enter a valid date and time.");
+      return;
+    }
+
     // Validate latitude
     const latitude = Number(formData.latitude);
+
 
     if (
       formData.latitude.trim() === "" ||
@@ -129,7 +139,11 @@ export default function ReportSightingPage() {
           // Tells the backend which logged-in user is reporting.
           Authorization: `Token ${token}`,
         },
-        body: JSON.stringify(formData),
+
+        body: JSON.stringify({
+          ...formData,
+          observedAt: observedAt.toISOString(),
+        }),
       });
 
       if (response.status === 401) {

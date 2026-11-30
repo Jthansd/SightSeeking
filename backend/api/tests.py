@@ -1,6 +1,7 @@
 
 import json
-
+from datetime import datetime, timedelta, timezone
+from django.utils.dateparse import parse_datetime
 from django.contrib.auth import get_user_model
 from django.test import Client, SimpleTestCase, TestCase
 from rest_framework.authtoken.models import Token
@@ -2022,3 +2023,270 @@ class MySightingsAPITests(TestCase):
                     response.json()["is_public"],
                     expected_visibility
                 )
+
+
+
+# ============================================================
+# SIGHTING TIMEZONE REGRESSION TESTS
+# ============================================================
+
+class SightingTimezoneTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(
+            username="timezone_test_user",
+            password="TestPassword123!"
+        )
+
+        cls.token = Token.objects.create(user=cls.user)
+
+        cls.observed_at = datetime(
+            2026, 11, 29, 2, 0, 0,
+            tzinfo=timezone.utc
+        )
+
+        cls.sighting = Sighting.objects.create(
+            user=cls.user,
+            sighting_type=Sighting.SightingType.ANIMAL,
+            description="Timezone regression test",
+            locationLatitude=32.95,
+            locationLongitude=-117.16,
+            observed_at=cls.observed_at,
+            animal_count=2,
+            is_public=True
+        )
+
+        Animal_Sighting.objects.create(
+            sighting=cls.sighting,
+            common_name="Coyote"
+        )
+
+    def setUp(self):
+        self.url = "/api/sightings/"
+        self.mine_url = "/api/sightings/mine/"
+        self.detail_url = (
+            f"/api/sightings/{self.sighting.id}/"
+        )
+
+        self.auth_headers = {
+            "HTTP_AUTHORIZATION": f"Token {self.token.key}"
+        }
+
+    def assert_utc_timestamp(self, value, expected):
+        self.assertIsInstance(value, str)
+
+        parsed = parse_datetime(value)
+
+        self.assertIsNotNone(parsed)
+        self.assertIsNotNone(parsed.tzinfo)
+        self.assertEqual(parsed.utcoffset(), timedelta(0))
+        self.assertEqual(parsed, expected)
+
+    def assert_sighting_timestamps(self, record, sighting):
+        self.assert_utc_timestamp(
+            record["timestamp"],
+            sighting.timestamp
+        )
+
+        self.assert_utc_timestamp(
+            record["observed_at"],
+            sighting.observed_at
+        )
+
+    def submit_sighting(self, observed_at):
+        payload = {
+            "species": "Coyote",
+            "latitude": 32.95,
+            "longitude": -117.16,
+            "observedAt": observed_at,
+            "animalCount": 2,
+            "behavior": "MOVING",
+            "notes": "Timezone POST regression test."
+        }
+
+        return self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type="application/json",
+            **self.auth_headers
+        )
+
+    # Test 1: Public sightings include UTC timestamps.
+    def test_public_sightings_timezone(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+        records = {
+            item["id"]: item
+            for item in response.json()
+        }
+
+        self.assert_sighting_timestamps(
+            records[self.sighting.id],
+            self.sighting
+        )
+
+    # Test 2: Personal sightings include UTC timestamps.
+    def test_my_sightings_timezone(self):
+        response = self.client.get(
+            self.mine_url,
+            **self.auth_headers
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        records = {
+            item["id"]: item
+            for item in response.json()
+        }
+
+        self.assert_sighting_timestamps(
+            records[self.sighting.id],
+            self.sighting
+        )
+
+    # Test 3: Sighting detail includes UTC timestamps.
+    def test_sighting_detail_timezone(self):
+        response = self.client.get(
+            self.detail_url,
+            **self.auth_headers
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assert_sighting_timestamps(
+            response.json(),
+            self.sighting
+        )
+
+    # Test 4: Null observation timestamps remain null.
+    def test_null_observation_timestamp(self):
+        self.sighting.observed_at = None
+        self.sighting.save(update_fields=["observed_at"])
+
+        for url in (
+            self.url,
+            self.mine_url,
+            self.detail_url
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(
+                    url,
+                    **self.auth_headers
+                )
+
+                self.assertEqual(response.status_code, 200)
+
+                data = response.json()
+
+                if isinstance(data, list):
+                    record = next(
+                        item for item in data
+                        if item["id"] == self.sighting.id
+                    )
+                else:
+                    record = data
+
+                self.assertIsNone(record["observed_at"])
+
+                self.assert_utc_timestamp(
+                    record["timestamp"],
+                    self.sighting.timestamp
+                )
+
+    # Test 5: POST stores the correct UTC timestamp.
+    def test_create_sighting_utc_timestamp(self):
+        response = self.submit_sighting(
+            "2026-11-29T02:00:00.000Z"
+        )
+
+        self.assertEqual(response.status_code, 201)
+
+        sighting = Sighting.objects.get(
+            id=response.json()["id"]
+        )
+
+        self.assertEqual(
+            sighting.observed_at,
+            self.observed_at
+        )
+
+        detail = self.client.get(
+            f"/api/sightings/{sighting.id}/",
+            **self.auth_headers
+        )
+
+        self.assertEqual(detail.status_code, 200)
+
+        self.assert_sighting_timestamps(
+            detail.json(),
+            sighting
+        )
+
+    # Test 6: PATCH updates the correct UTC timestamp.
+    def test_update_sighting_utc_timestamp(self):
+        expected = datetime(
+            2026, 11, 29, 3, 30, 0,
+            tzinfo=timezone.utc
+        )
+
+        response = self.client.patch(
+            self.detail_url,
+            data=json.dumps({
+                "observedAt": "2026-11-29T03:30:00.000Z"
+            }),
+            content_type="application/json",
+            **self.auth_headers
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.sighting.refresh_from_db()
+
+        self.assertEqual(
+            self.sighting.observed_at,
+            expected
+        )
+
+        detail = self.client.get(
+            self.detail_url,
+            **self.auth_headers
+        )
+
+        self.assertEqual(detail.status_code, 200)
+
+        self.assert_sighting_timestamps(
+            detail.json(),
+            self.sighting
+        )
+
+    # Test 7: Non-UTC offsets are normalized to UTC.
+    def test_timezone_offset_normalization(self):
+        response = self.submit_sighting(
+            "2026-11-28T18:00:00-08:00"
+        )
+
+        self.assertEqual(response.status_code, 201)
+
+        sighting = Sighting.objects.get(
+            id=response.json()["id"]
+        )
+
+        self.assertEqual(
+            sighting.observed_at,
+            self.observed_at
+        )
+
+        detail = self.client.get(
+            f"/api/sightings/{sighting.id}/",
+            **self.auth_headers
+        )
+
+        self.assertEqual(detail.status_code, 200)
+
+        self.assert_sighting_timestamps(
+            detail.json(),
+            sighting
+        )

@@ -2,6 +2,8 @@ import json
 import logging
 import math
 
+from datetime import datetime, timezone as datetime_timezone
+from django.utils import timezone
 from django.db import connection, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils.dateparse import parse_datetime
@@ -15,6 +17,32 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # SIGHTING VALIDATION HELPERS
 # ============================================================
+def serialize_sighting_timestamps(sighting):
+    """Ensure sighting timestamps include UTC timezone information."""
+
+    for field in ("timestamp", "observed_at"):
+        value = sighting.get(field)
+
+        if value is None:
+            continue
+
+        if isinstance(value, str):
+            value = parse_datetime(value)
+
+        if isinstance(value, datetime):
+            if timezone.is_naive(value):
+                value = timezone.make_aware(
+                    value,
+                    connection.timezone
+                )
+
+            sighting[field] = value.astimezone(
+                datetime_timezone.utc
+            ).isoformat()
+
+    return sighting
+
+
 
 def validate_coordinates(latitude, longitude):
     """Validate and normalize sighting GPS coordinates."""
@@ -411,7 +439,9 @@ def sightings(request):
             columns = [col[0] for col in cursor.description]
 
             rows = [
-                dict(zip(columns, row))
+                serialize_sighting_timestamps(
+                    dict(zip(columns, row))
+                )
                 for row in cursor.fetchall()
             ]
 
@@ -671,9 +701,12 @@ def my_sightings(request):
             ]
 
             rows = [
-                dict(zip(columns, row))
+                serialize_sighting_timestamps(
+                    dict(zip(columns, row))
+                )
                 for row in cursor.fetchall()
             ]
+
 
         return JsonResponse(rows, safe=False)
 
@@ -833,7 +866,9 @@ def sighting_detail(request, sighting_id):
                 col[0] for col in cursor.description
             ]
 
-            result = dict(zip(columns, row))
+            result = serialize_sighting_timestamps(
+                dict(zip(columns, row))
+            )
 
         return JsonResponse(result)
 

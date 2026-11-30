@@ -1,0 +1,242 @@
+/* =========================================================
+   MY SIGHTINGS — PERSONAL DASHBOARD
+   ========================================================= */
+
+.my-sightings-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 32px;
+}
+
+.my-sightings-stats .stat-item {
+  padding: 24px;
+  text-align: center;
+}
+
+.my-sightings-stats .stat-number {
+  font-size: 32px;
+}
+
+.my-sightings-section {
+  margin-top: 32px;
+}
+
+.my-sightings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+/* =========================================================
+   PERSONAL SIGHTING WRAPPER
+   ========================================================= */
+
+.personal-sighting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.personal-sighting .sighting-card {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.personal-sighting-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.personal-sighting-id {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================================================
+   VISIBILITY STATUS
+   ========================================================= */
+
+.visibility-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.visibility-public {
+  background: #eef5ef;
+  color: var(--green);
+  border: 1px solid #d7e4d8;
+}
+
+.visibility-private {
+  background: #f1eee7;
+  color: #69583d;
+  border: 1px solid #ded5c5;
+}
+
+/* =========================================================
+   RESPONSIVE DESIGN
+   ========================================================= */
+
+@media (max-width: 900px) {
+  .my-sightings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .my-sightings-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .my-sightings-stats .stat-item {
+    padding: 16px;
+  }
+
+  .my-sightings-stats .stat-number {
+    font-size: 28px;
+  }
+
+  .my-sightings-grid {
+    gap: 20px;
+  }
+
+  .personal-sighting-meta {
+    flex-wrap: wrap;
+  }
+
+  .my-sightings-page .hero-actions {
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================================
+   PERSONAL SIGHTING ACTIONS
+   ========================================================= */
+
+.personal-sighting-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.personal-sighting-actions .button {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  padding: 10px 16px;
+}
+
+.personal-sighting-actions .secondary-button:hover {
+  background: var(--surface-soft);
+  border-color: var(--green-3);
+}
+
+@media (max-width: 600px) {
+  .personal-sighting-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .personal-sighting-actions .button {
+    width: 100%;
+  }
+}
+
+/* =========================================================
+   SIGHTING DELETION
+   ========================================================= */
+
+.danger-button {
+  background: #ffffff;
+  color: #a12626;
+  border: 1px solid #d9aaaa;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: #fff1f1;
+  border-color: #a12626;
+}
+
+.danger-button-solid {
+  background: #a12626;
+  color: #ffffff;
+}
+
+.danger-button-solid:hover:not(:disabled) {
+  background: #841e1e;
+}
+
+.delete-confirmation {
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid #d9aaaa;
+  background: #fffafa;
+}
+
+.delete-confirmation h2 {
+  color: #a12626;
+  margin-bottom: 12px;
+}
+
+.delete-confirmation p {
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+.delete-confirmation .delete-warning {
+  color: #a12626;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.delete-confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.delete-success-message {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: #eef5ef;
+  color: #245a3b;
+  border: 1px solid #d7e4d8;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.my-sightings-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (max-width: 600px) {
+  .delete-confirmation {
+    padding: 18px;
+  }
+
+  .delete-confirmation-actions {
+    flex-direction: column;
+  }
+
+  .delete-confirmation-actions button {
+    width: 100%;
+  }
+}

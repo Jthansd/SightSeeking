@@ -12,6 +12,8 @@ import InstructionsPage from "./pages/InstructionsPage";
 import SourceCode from "./pages/SourceCode";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
+import MySightingsPage from "./pages/MySightingsPage";
+import EditSightingPage from "./pages/EditSightingPage";
 import AuthProvider from "./auth/AuthProvider";
 
 export default function App() {
@@ -30,6 +32,11 @@ export default function App() {
         <main className="page-content">
           <Routes>
             <Route path="/report" element={<ReportSightingPage />} />
+            <Route path="/my-sightings" element={<MySightingsPage />} />
+            <Route
+              path="/my-sightings/:id/edit"
+              element={<EditSightingPage />}
+            />
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/blog" element={<BlogPage />} />

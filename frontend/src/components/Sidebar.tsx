@@ -28,13 +28,23 @@ export default function Sidebar({ isOpen, onToggle, onClose }: Props) {
         </button>
 
         <div className={`nav-links ${isOpen ? "open" : ""}`}>
-          <Link to="/" onClick={onClose}>Explore</Link>
+          <Link to="/" onClick={onClose}>
+            Explore
+          </Link>
           {/* <Link to="/" onClick={onClose}>Species</Link> */}
           {/* <Link to="/" onClick={onClose}>Stats</Link> */}
-          <Link to="/blog" onClick={onClose}>Blog</Link>
-          <Link to="/about" onClick={onClose}>About Us</Link>
-          <Link to="/instructions" onClick={onClose}>Instructions</Link>
-          <Link to="/links" onClick={onClose}>Links</Link>
+          <Link to="/blog" onClick={onClose}>
+            Blog
+          </Link>
+          <Link to="/about" onClick={onClose}>
+            About Us
+          </Link>
+          <Link to="/instructions" onClick={onClose}>
+            Instructions
+          </Link>
+          <Link to="/links" onClick={onClose}>
+            Links
+          </Link>
           {/* <Link to="/" onClick={onClose}>Finder</Link> */}
           {/* <Link to="/" onClick={onClose}>Hunting Seasons</Link> */}
 
@@ -42,6 +52,10 @@ export default function Sidebar({ isOpen, onToggle, onClose }: Props) {
           {!loading &&
             (user ? (
               <>
+                <Link to="/my-sightings" onClick={onClose}>
+                  My Sightings
+                </Link>
+
                 <span className="nav-user">Hi, {user.username}</span>
                 <button
                   className="nav-logout-button"
@@ -56,8 +70,12 @@ export default function Sidebar({ isOpen, onToggle, onClose }: Props) {
               </>
             ) : (
               <>
-                <Link to="/login" onClick={onClose}>Log In</Link>
-                <Link to="/signup" onClick={onClose}>Sign Up</Link>
+                <Link to="/login" onClick={onClose}>
+                  Log In
+                </Link>
+                <Link to="/signup" onClick={onClose}>
+                  Sign Up
+                </Link>
               </>
             ))}
 

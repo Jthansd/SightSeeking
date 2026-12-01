@@ -46,3 +46,34 @@ export type SightingApiResponse = {
   notes?: string;
   common_name?: string | null;
 };
+
+/* =========================================================
+   Personal Sighting Management Types
+   ========================================================= */
+
+// Response returned by the authenticated sighting endpoints.
+export type PersonalSightingApiResponse = SightingApiResponse & {
+  observed_at: string | null;
+  animal_count: number;
+  behavior: Behavior;
+  notes: string;
+  common_name: string | null;
+  is_public: boolean;
+};
+
+// Fields supported by the PATCH sighting endpoint.
+export type SightingUpdatePayload = {
+  species?: string;
+  latitude?: number;
+  longitude?: number;
+  observedAt?: string;
+  animalCount?: number;
+  behavior?: Behavior;
+  notes?: string;
+};
+
+// Successful response returned after updating a sighting.
+export type SightingUpdateResponse = {
+  message: string;
+  id: number;
+};

@@ -1,0 +1,10 @@
+# Python-generated cache
+__pycache__/
+*.pyc
+
+# Generated photograph candidate caches
+all_candidates.json
+pilot_candidates.json
+
+# Generated photograph review dashboard
+species_review.html

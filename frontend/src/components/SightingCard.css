@@ -106,3 +106,135 @@
   color: var(--text-h);
   text-align: right;
 }
+
+
+/* Representative species photographs */
+
+.species-photo {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.species-photo-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: center;
+}
+
+.species-photo-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.species-photo-credits {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.species-photo-credits summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.species-photo-credits summary:hover {
+  text-decoration: underline;
+}
+
+.species-photo-credits[open] {
+  flex-basis: 100%;
+}
+
+.species-photo-credit-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.species-photo-credit-content a {
+  color: var(--green);
+  text-decoration: underline;
+}
+
+.species-photo-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.species-photo-fallback > span:first-child {
+  font-size: 30px;
+}
+
+.sighting-scientific-name {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.sighting-card-header > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sighting-count {
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .sighting-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .sighting-card-header {
+    gap: 10px;
+  }
+
+  .sighting-name {
+    font-size: 19px;
+  }
+
+  .sighting-count {
+    min-width: 58px;
+    padding: 8px;
+  }
+
+  .species-photo-caption {
+    padding: 8px 10px;
+  }
+
+  .sighting-detail {
+    gap: 10px;
+  }
+}

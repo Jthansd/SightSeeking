@@ -1,14 +1,112 @@
+
+import { useState } from "react";
+
 import {
   SIGHTING_TYPE_LABELS,
   type Sighting,
   type SightingApiResponse,
 } from "../types";
 
+import {
+  getSpeciesImage,
+  type SpeciesImage,
+} from "../data/speciesImages";
+
 import "./SightingCard.css";
 
 type Props = {
   sighting: Sighting | SightingApiResponse;
 };
+
+function SpeciesPhotograph({
+  photo,
+}: {
+  photo: SpeciesImage | undefined;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (!photo || failed) {
+    return (
+      <div className="species-photo-fallback">
+        <span aria-hidden="true">📷</span>
+        <span>Species photo unavailable</span>
+      </div>
+    );
+  }
+
+  const imageSrc =
+    import.meta.env.BASE_URL +
+    photo.src.replace(/^\/+/, "");
+
+  return (
+    <figure className="species-photo">
+      <img
+        className="species-photo-image"
+        src={imageSrc}
+        alt={`Representative photograph of ${photo.commonName}`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+
+      <figcaption className="species-photo-caption">
+        <span>Species photo</span>
+
+        <details className="species-photo-credits">
+          <summary>Photo credits</summary>
+
+          <div className="species-photo-credit-content">
+            <strong>{photo.commonName}</strong>
+
+            <span>{photo.title.replace(/^File:/, "")}</span>
+
+            <span>Photographer: {photo.photographer}</span>
+
+            <span>
+              License:{" "}
+              {photo.licenseUrl ? (
+                <a
+                  href={photo.licenseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {photo.license}
+                </a>
+              ) : (
+                photo.license
+              )}
+            </span>
+
+            <a
+              href={photo.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Original photograph
+            </a>
+
+            {photo.credit && (
+              <span>Credit: {photo.credit}</span>
+            )}
+
+            {photo.attribution && (
+              <span>{photo.attribution}</span>
+            )}
+
+            <span>
+              Resized and converted to WebP for SightSeeking.
+            </span>
+
+            <span>
+              Representative species photograph, not an
+              image of this individual sighting.
+            </span>
+          </div>
+        </details>
+      </figcaption>
+    </figure>
+  );
+}
 
 export default function SightingCard({ sighting }: Props) {
   const observedAt =
@@ -26,6 +124,12 @@ export default function SightingCard({ sighting }: Props) {
     sighting.common_name
       ? sighting.common_name
       : SIGHTING_TYPE_LABELS[sighting.sighting_type];
+
+  const isAnimal = sighting.sighting_type === "ANIMAL";
+
+  const speciesPhoto = isAnimal
+    ? getSpeciesImage(commonName)
+    : undefined;
 
   const animalCount =
     "animal_count" in sighting ? sighting.animal_count : null;
@@ -63,6 +167,13 @@ export default function SightingCard({ sighting }: Props) {
 
   return (
     <article className="card sighting-card">
+      {isAnimal && (
+        <SpeciesPhotograph
+          key={speciesPhoto?.src ?? commonName}
+          photo={speciesPhoto}
+        />
+      )}
+
       <div className="sighting-card-header">
         <div>
           <span className="tag">
@@ -70,12 +181,18 @@ export default function SightingCard({ sighting }: Props) {
           </span>
 
           <h3 className="sighting-name">{commonName}</h3>
+
+          {speciesPhoto && (
+            <span className="sighting-scientific-name">
+              {speciesPhoto.scientificName}
+            </span>
+          )}
         </div>
 
         {animalCount != null && (
           <div className="sighting-count">
             <strong>{animalCount}</strong>
-            <span>{animalCount === 1 ? "spotted" : "spotted"}</span>
+            <span>spotted</span>
           </div>
         )}
       </div>
@@ -103,7 +220,8 @@ export default function SightingCard({ sighting }: Props) {
           <div className="sighting-detail">
             <span className="detail-label">Location</span>
             <strong>
-              {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
+              {Number(latitude).toFixed(4)},{" "}
+              {Number(longitude).toFixed(4)}
             </strong>
           </div>
         )}

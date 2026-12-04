@@ -1,0 +1,291 @@
+/* Single-series charts: one mark color, recessive grid, text in text inks. */
+:root {
+  --chart-mark: var(--green-3);
+  --chart-grid: #ebe6db;
+  --chart-tooltip-bg: #173f2a;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.chart-empty {
+  color: var(--muted);
+  margin: 12px 0;
+}
+
+/* ---------- Stat tiles ---------- */
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+}
+
+.stat-tile-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.stat-tile-value {
+  color: var(--text-h);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.stat-tile-hero .stat-tile-value {
+  font-size: 3.25rem;
+}
+
+/* ---------- Tooltip (shared) ---------- */
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: max-content;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--chart-tooltip-bg);
+  color: #fff;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+
+/* ---------- Ranked bars ---------- */
+
+.bar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 38%) 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.bar-label {
+  font-size: 0.92rem;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-label a {
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.bar-label a:hover {
+  text-decoration: underline;
+}
+
+/* The track is the hover target: larger than the bar itself. */
+.bar-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  outline: none;
+  border-radius: 4px;
+}
+
+.bar-track:focus-visible {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.bar-fill {
+  /* <= 24px thick, square at the baseline, 4px rounded data-end */
+  height: 18px;
+  max-width: calc(100% - 48px);
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-mark);
+  flex: 0 0 auto;
+}
+
+.bar-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-track:hover .chart-tooltip,
+.bar-track:focus-visible .chart-tooltip {
+  display: flex;
+}
+
+.bar-track .chart-tooltip {
+  left: 0;
+  transform: none;
+}
+
+.bar-track:hover .bar-fill {
+  filter: brightness(0.88);
+}
+
+/* ---------- Monthly columns ---------- */
+
+.column-chart {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 8px;
+  height: 240px;
+  padding-top: 20px;
+}
+
+.column-axis {
+  position: relative;
+  margin-bottom: 26px;
+}
+
+.column-tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.column-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+
+/* Same box as the bar area (the plot minus the month-label row). */
+.column-grid {
+  position: absolute;
+  inset: 0 0 26px 0;
+  pointer-events: none;
+}
+
+.column-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--chart-grid);
+}
+
+.column-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  outline: none;
+  border-radius: 4px;
+}
+
+.column-slot:focus-visible {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.column-bar-area {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.column-bar {
+  position: relative;
+  width: min(24px, 70%);
+  border-radius: 4px 4px 0 0;
+  background: var(--chart-mark);
+}
+
+.column-slot:hover .column-bar {
+  filter: brightness(0.88);
+}
+
+.column-slot:hover .chart-tooltip,
+.column-slot:focus-visible .chart-tooltip {
+  display: flex;
+}
+
+.column-cap-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.column-month {
+  height: 26px;
+  padding-top: 6px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* ---------- Table view ---------- */
+
+.chart-table {
+  margin-top: 14px;
+  font-size: 0.88rem;
+}
+
+.chart-table summary {
+  cursor: pointer;
+  color: var(--green-2);
+  font-weight: 600;
+}
+
+.chart-table table {
+  margin-top: 10px;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--chart-grid);
+  text-align: left;
+}
+
+.chart-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .column-month {
+    font-size: 0.65rem;
+  }
+
+  .bar-row {
+    grid-template-columns: minmax(96px, 40%) 1fr;
+  }
+}

@@ -2,7 +2,7 @@ import json
 import logging
 import math
 
-from datetime import datetime, timezone as datetime_timezone
+from datetime import date, datetime, time, timedelta, timezone as datetime_timezone
 from django.utils import timezone
 from django.db import connection, transaction
 from django.http import HttpResponse, JsonResponse
@@ -199,6 +199,8 @@ def validate_sighting_update(data, sighting):
         if "longitude" in data:
             updates["locationLongitude"] = longitude
 
+        updates["region_id"] = find_region_id(latitude, longitude)
+
     # --------------------------------------------------------
     # Validate observation date
     # --------------------------------------------------------
@@ -387,6 +389,211 @@ def delete_owned_sighting(sighting_id, user):
 
 
 
+# ============================================================
+# REGION RESOLUTION
+# ============================================================
+
+# Region bounding boxes overlap (e.g. offshore waters cover the coast), so a
+# point is assigned to the *smallest* box that contains it.
+REGION_LOOKUP_SQL = '''
+    SELECT r.id, r.name, r.region_type
+    FROM api_region r
+    WHERE %s BETWEEN r.min_lat AND r.max_lat
+      AND %s BETWEEN r.min_lon AND r.max_lon
+    ORDER BY (r.max_lat - r.min_lat) * (r.max_lon - r.min_lon)
+    LIMIT 1
+'''
+
+
+def find_region(latitude, longitude):
+    """Return {id, name, region_type} for the region containing a point."""
+
+    with connection.cursor() as cursor:
+        cursor.execute(REGION_LOOKUP_SQL, [latitude, longitude])
+        row = cursor.fetchone()
+
+    if row is None:
+        return None
+
+    return {"id": row[0], "name": row[1], "region_type": row[2]}
+
+
+def find_region_id(latitude, longitude):
+    region = find_region(latitude, longitude)
+    return region["id"] if region else None
+
+
+# ============================================================
+# PUBLIC SIGHTING VIEW (shared by search, species and stats)
+# ============================================================
+
+# One row per public sighting with its species, category and region.
+# Sightings saved before region tracking have no region_id, so their region
+# is resolved from the coordinates with the same smallest-box rule as above.
+PUBLIC_SIGHTINGS_CTE = '''
+    WITH sv AS (
+        SELECT
+            s.id,
+            s.user_id,
+            s.sighting_type,
+            s.timestamp,
+            s.description,
+            s."locationLongitude",
+            s."locationLatitude",
+            s.observed_at,
+            COALESCE(s.observed_at, s.timestamp) AS seen_at,
+            s.animal_count,
+            s.behavior,
+            s.notes,
+            a.common_name,
+            sp.id AS species_id,
+            sp.scientific_name,
+            c.name AS category,
+            reg.id AS region_id,
+            reg.name AS region_name
+        FROM api_sighting s
+        LEFT JOIN api_animal_sighting a
+            ON a.sighting_id = s.id
+        LEFT JOIN api_species sp
+            ON sp.id = a.species_record_id
+        LEFT JOIN api_speciescategory c
+            ON c.id = sp.category_id
+        LEFT JOIN LATERAL (
+            SELECT r.id, r.name
+            FROM api_region r
+            WHERE r.id = s.region_id
+               OR (
+                    s.region_id IS NULL
+                    AND s."locationLatitude" BETWEEN r.min_lat AND r.max_lat
+                    AND s."locationLongitude" BETWEEN r.min_lon AND r.max_lon
+               )
+            ORDER BY
+                (r.id = s.region_id) DESC,
+                (r.max_lat - r.min_lat) * (r.max_lon - r.min_lon)
+            LIMIT 1
+        ) reg ON TRUE
+        WHERE s.is_public = TRUE
+    )
+'''
+
+SIGHTING_COLUMNS = '''
+    sv.id,
+    sv.user_id,
+    sv.sighting_type,
+    sv.timestamp,
+    sv.description,
+    sv."locationLongitude",
+    sv."locationLatitude",
+    sv.observed_at,
+    sv.animal_count,
+    sv.behavior,
+    sv.notes,
+    sv.common_name,
+    sv.species_id,
+    sv.scientific_name,
+    sv.category,
+    sv.region_id,
+    sv.region_name
+'''
+
+
+def fetch_rows(sql, params=None):
+    """Run a query and return the rows as a list of dicts."""
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params or [])
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def parse_positive_int(value, name):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a whole number.")
+
+    if number < 1:
+        raise ValueError(f"{name} must be a whole number.")
+
+    return number
+
+
+def parse_date_param(value, name):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a date in YYYY-MM-DD format.")
+
+
+def build_sighting_filters(params):
+    """Translate query-string filters into a parameterized WHERE clause.
+
+    Supported: q, species (id), category, region (id), behavior,
+    date_from, date_to (inclusive, YYYY-MM-DD).
+    """
+
+    clauses = []
+    values = []
+
+    q = params.get("q", "").strip()
+    if q:
+        pattern = f"%{q}%"
+        clauses.append(
+            "(sv.common_name ILIKE %s OR sv.scientific_name ILIKE %s"
+            " OR sv.notes ILIKE %s OR sv.description ILIKE %s"
+            " OR sv.region_name ILIKE %s)"
+        )
+        values.extend([pattern] * 5)
+
+    if params.get("species"):
+        clauses.append("sv.species_id = %s")
+        values.append(parse_positive_int(params["species"], "species"))
+
+    if params.get("category"):
+        clauses.append("sv.category = %s")
+        values.append(params["category"])
+
+    if params.get("region"):
+        clauses.append("sv.region_id = %s")
+        values.append(parse_positive_int(params["region"], "region"))
+
+    if params.get("behavior"):
+        behavior = params["behavior"]
+        valid_behaviors = {choice[0] for choice in Sighting.Behavior.choices}
+
+        if behavior not in valid_behaviors:
+            raise ValueError("Invalid behavior.")
+
+        clauses.append("sv.behavior = %s")
+        values.append(behavior)
+
+    date_from = None
+    if params.get("date_from"):
+        date_from = parse_date_param(params["date_from"], "date_from")
+        clauses.append("sv.seen_at >= %s")
+        values.append(
+            datetime.combine(date_from, time.min, tzinfo=datetime_timezone.utc)
+        )
+
+    if params.get("date_to"):
+        date_to = parse_date_param(params["date_to"], "date_to")
+
+        if date_from and date_to < date_from:
+            raise ValueError("date_to must be on or after date_from.")
+
+        clauses.append("sv.seen_at < %s")
+        values.append(
+            datetime.combine(
+                date_to + timedelta(days=1),
+                time.min,
+                tzinfo=datetime_timezone.utc,
+            )
+        )
+
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    return where, values
+
+
 def health(request):
     return JsonResponse({"status": "ok"})
 
@@ -408,44 +615,30 @@ def members(request):
 def sightings(request):
 
     # ========================================================
-    # GET - Return all sightings
+    # GET - Return public sightings, optionally filtered
     # ========================================================
 
     if request.method == "GET":
-        with connection.cursor() as cursor:
-            cursor.execute(
-                '''
-                SELECT
-                    s.id,
-                    s.user_id,
-                    s.sighting_type,
-                    s.timestamp,
-                    s.description,
-                    s."locationLongitude",
-                    s."locationLatitude",
-                    s.observed_at,
-                    s.animal_count,
-                    s.behavior,
-                    s.notes,
-                    a.common_name
-                FROM api_sighting s
-                LEFT JOIN api_animal_sighting a
-                    ON a.sighting_id = s.id
-                WHERE s.is_public = TRUE
-                ORDER BY s.id DESC
-                '''
-            )
+        try:
+            where, values = build_sighting_filters(request.GET)
+        except ValueError as error:
+            return JsonResponse({"error": str(error)}, status=400)
 
-            columns = [col[0] for col in cursor.description]
+        rows = fetch_rows(
+            PUBLIC_SIGHTINGS_CTE
+            + f'''
+            SELECT {SIGHTING_COLUMNS}
+            FROM sv
+            {where}
+            ORDER BY sv.id DESC
+            ''',
+            values,
+        )
 
-            rows = [
-                serialize_sighting_timestamps(
-                    dict(zip(columns, row))
-                )
-                for row in cursor.fetchall()
-            ]
-
-        return JsonResponse(rows, safe=False)
+        return JsonResponse(
+            [serialize_sighting_timestamps(row) for row in rows],
+            safe=False,
+        )
 
     # ========================================================
     # POST - Create a new sighting
@@ -582,6 +775,8 @@ def sightings(request):
                     locationLatitude=latitude,
 
                     observed_at=observed_at,
+
+                    region_id=find_region_id(latitude, longitude),
 
                     animal_count=animal_count,
 
@@ -960,32 +1155,262 @@ def image(request):
 
 
 def species(request):
-    with connection.cursor() as cursor:
-        cursor.execute(
-            '''
-            SELECT
-                s.id,
-                s.common_name,
-                s.scientific_name,
-                s.is_game_species,
-                s.conservation_status,
-                s.description,
-                c.name AS category
-            FROM api_species s
-            JOIN api_speciescategory c
-                ON s.category_id = c.id
-            ORDER BY s.common_name
-            '''
-        )
-
-        columns = [col[0] for col in cursor.description]
-
-        rows = [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
+    rows = fetch_rows(
+        '''
+        SELECT
+            s.id,
+            s.common_name,
+            s.scientific_name,
+            s.is_game_species,
+            s.conservation_status,
+            s.description,
+            c.name AS category,
+            COUNT(st.id) AS sighting_count
+        FROM api_species s
+        JOIN api_speciescategory c
+            ON s.category_id = c.id
+        LEFT JOIN api_animal_sighting a
+            ON a.species_record_id = s.id
+        LEFT JOIN api_sighting st
+            ON st.id = a.sighting_id
+            AND st.is_public = TRUE
+        GROUP BY s.id, c.name
+        ORDER BY s.common_name
+        '''
+    )
 
     return JsonResponse(rows, safe=False)
+
+
+def monthly_series_sql(where):
+    """Sighting counts for each of the last 12 months, zero-filled."""
+
+    return (
+        PUBLIC_SIGHTINGS_CTE
+        + f'''
+        , months AS (
+            SELECT generate_series(
+                date_trunc('month', NOW() AT TIME ZONE 'UTC') - INTERVAL '11 months',
+                date_trunc('month', NOW() AT TIME ZONE 'UTC'),
+                INTERVAL '1 month'
+            ) AS month_start
+        )
+        SELECT
+            to_char(m.month_start, 'YYYY-MM') AS month,
+            COUNT(sv.id) AS sightings,
+            COALESCE(SUM(sv.animal_count), 0) AS animals
+        FROM months m
+        LEFT JOIN sv
+            ON date_trunc('month', sv.seen_at AT TIME ZONE 'UTC') = m.month_start
+            {where}
+        GROUP BY m.month_start
+        ORDER BY m.month_start
+        '''
+    )
+
+
+def species_detail(request, species_id):
+    if request.method != "GET":
+        return JsonResponse(
+            {"error": "Method not allowed."},
+            status=405,
+            headers={"Allow": "GET"}
+        )
+
+    info = fetch_rows(
+        '''
+        SELECT
+            s.id,
+            s.common_name,
+            s.scientific_name,
+            s.is_game_species,
+            s.conservation_status,
+            s.description,
+            c.name AS category
+        FROM api_species s
+        JOIN api_speciescategory c
+            ON s.category_id = c.id
+        WHERE s.id = %s
+        ''',
+        [species_id],
+    )
+
+    if not info:
+        return JsonResponse({"error": "Species not found."}, status=404)
+
+    result = info[0]
+
+    summary = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT
+            COUNT(*) AS sighting_count,
+            COALESCE(SUM(sv.animal_count), 0) AS animal_count,
+            MIN(sv.seen_at) AS first_seen,
+            MAX(sv.seen_at) AS last_seen,
+            COUNT(DISTINCT sv.region_id) AS region_count
+        FROM sv
+        WHERE sv.species_id = %s
+        ''',
+        [species_id],
+    )[0]
+
+    for field in ("first_seen", "last_seen"):
+        if summary[field] is not None:
+            summary[field] = summary[field].astimezone(
+                datetime_timezone.utc
+            ).isoformat()
+
+    result["stats"] = summary
+
+    result["top_regions"] = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT sv.region_id AS id, sv.region_name AS name, COUNT(*) AS sightings
+        FROM sv
+        WHERE sv.species_id = %s AND sv.region_id IS NOT NULL
+        GROUP BY sv.region_id, sv.region_name
+        ORDER BY sightings DESC, name
+        LIMIT 5
+        ''',
+        [species_id],
+    )
+
+    result["behaviors"] = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT sv.behavior, COUNT(*) AS sightings
+        FROM sv
+        WHERE sv.species_id = %s AND sv.behavior <> ''
+        GROUP BY sv.behavior
+        ORDER BY sightings DESC, sv.behavior
+        ''',
+        [species_id],
+    )
+
+    result["monthly"] = fetch_rows(
+        monthly_series_sql("AND sv.species_id = %s"),
+        [species_id],
+    )
+
+    result["hunting_seasons"] = fetch_rows(
+        '''
+        SELECT id, zone, weapon, open_month_day, close_month_day, notes
+        FROM api_huntingseason
+        WHERE species_id = %s
+        ORDER BY open_month_day, zone
+        ''',
+        [species_id],
+    )
+
+    result["recent_sightings"] = [
+        serialize_sighting_timestamps(row)
+        for row in fetch_rows(
+            PUBLIC_SIGHTINGS_CTE
+            + f'''
+            SELECT {SIGHTING_COLUMNS}
+            FROM sv
+            WHERE sv.species_id = %s
+            ORDER BY sv.seen_at DESC
+            LIMIT 50
+            ''',
+            [species_id],
+        )
+    ]
+
+    return JsonResponse(result)
+
+
+def stats(request):
+    if request.method != "GET":
+        return JsonResponse(
+            {"error": "Method not allowed."},
+            status=405,
+            headers={"Allow": "GET"}
+        )
+
+    totals = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT
+            COUNT(*) AS sightings,
+            COALESCE(SUM(sv.animal_count), 0) AS animals,
+            COUNT(DISTINCT sv.species_id) AS species,
+            COUNT(DISTINCT sv.region_id) AS regions,
+            COUNT(DISTINCT sv.user_id) AS contributors
+        FROM sv
+        '''
+    )[0]
+
+    top_species = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT
+            sv.species_id AS id,
+            COALESCE(MAX(sv.common_name), 'Unknown') AS name,
+            sv.category,
+            COUNT(*) AS sightings,
+            SUM(sv.animal_count) AS animals
+        FROM sv
+        WHERE sv.common_name IS NOT NULL
+        GROUP BY sv.species_id, LOWER(sv.common_name), sv.category
+        ORDER BY sightings DESC, animals DESC, name
+        LIMIT 10
+        '''
+    )
+
+    # Every region is listed, including ones with no sightings yet.
+    regions = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT
+            r.id,
+            r.name,
+            r.region_type,
+            COUNT(sv.id) AS sightings,
+            COUNT(DISTINCT sv.species_id) AS species
+        FROM api_region r
+        LEFT JOIN sv
+            ON sv.region_id = r.id
+        GROUP BY r.id, r.name, r.region_type
+        ORDER BY sightings DESC, r.name
+        '''
+    )
+
+    behaviors = fetch_rows(
+        PUBLIC_SIGHTINGS_CTE
+        + '''
+        SELECT sv.behavior, COUNT(*) AS sightings
+        FROM sv
+        WHERE sv.behavior <> ''
+        GROUP BY sv.behavior
+        ORDER BY sightings DESC, sv.behavior
+        '''
+    )
+
+    monthly = fetch_rows(monthly_series_sql(""))
+
+    return JsonResponse({
+        "totals": totals,
+        "top_species": top_species,
+        "regions": regions,
+        "behaviors": behaviors,
+        "monthly": monthly,
+    })
+
+
+def region_lookup(request):
+    """GET /api/regions/lookup/?lat=..&lon=.. -> the region for a point."""
+
+    try:
+        latitude, longitude = validate_coordinates(
+            request.GET.get("lat"),
+            request.GET.get("lon"),
+        )
+    except ValueError as error:
+        return JsonResponse({"error": str(error)}, status=400)
+
+    return JsonResponse({"region": find_region(latitude, longitude)})
 
 
 def regions(request):

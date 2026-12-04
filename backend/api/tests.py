@@ -2290,3 +2290,261 @@ class SightingTimezoneTests(TestCase):
             detail.json(),
             sighting
         )
+
+
+# ============================================================
+# SEARCH, SPECIES DETAIL, STATS AND REGION TESTS
+# ============================================================
+
+class ExploreAndStatsAPITests(TestCase):
+
+    def setUp(self):
+        from .models import HuntingSeason, Region
+
+        self.user = get_user_model().objects.create_user(
+            username="explorer",
+            password="TestPassword123!"
+        )
+
+        mammal = SpeciesCategory.objects.create(name="Mammal")
+        bird = SpeciesCategory.objects.create(name="Bird")
+
+        self.deer = Species.objects.create(
+            common_name="Mule Deer",
+            scientific_name="Odocoileus hemionus",
+            category=mammal,
+            is_game_species=True,
+        )
+        self.hawk = Species.objects.create(
+            common_name="Red-tailed Hawk",
+            scientific_name="Buteo jamaicensis",
+            category=bird,
+        )
+
+        HuntingSeason.objects.create(
+            species=self.deer,
+            zone="D16",
+            weapon="General",
+            open_month_day="10-11",
+            close_month_day="11-02",
+        )
+
+        # A large box containing a smaller one: points inside the small
+        # box must resolve to the small (more specific) region.
+        self.ocean = Region.objects.create(
+            name="Big Box", min_lat=32.0, max_lat=34.0,
+            min_lon=-118.0, max_lon=-116.0,
+        )
+        self.mountain = Region.objects.create(
+            name="Small Box", min_lat=32.8, max_lat=33.0,
+            min_lon=-116.7, max_lon=-116.5,
+        )
+        Region.objects.create(
+            name="Empty Region", min_lat=10, max_lat=11,
+            min_lon=10, max_lon=11,
+        )
+
+        self.deer_mountain = self.make_sighting(
+            self.deer, 32.9, -116.6, "FEEDING",
+            datetime(2026, 11, 5, 15, tzinfo=timezone.utc), count=3,
+            notes="Doe and two fawns at the meadow edge",
+        )
+        self.deer_ocean = self.make_sighting(
+            self.deer, 33.5, -117.5, "MOVING",
+            datetime(2026, 10, 20, 15, tzinfo=timezone.utc),
+        )
+        self.hawk_mountain = self.make_sighting(
+            self.hawk, 32.85, -116.55, "HUNTING",
+            datetime(2026, 11, 20, 15, tzinfo=timezone.utc),
+        )
+        self.private = self.make_sighting(
+            self.hawk, 32.85, -116.55, "HUNTING",
+            datetime(2026, 11, 21, 15, tzinfo=timezone.utc),
+            is_public=False,
+        )
+
+    def make_sighting(self, species, lat, lon, behavior, observed_at,
+                      count=1, notes="", is_public=True):
+        sighting = Sighting.objects.create(
+            user=self.user,
+            sighting_type=Sighting.SightingType.ANIMAL,
+            description=notes or f"{species.common_name} sighting",
+            locationLatitude=lat,
+            locationLongitude=lon,
+            observed_at=observed_at,
+            animal_count=count,
+            behavior=behavior,
+            notes=notes,
+            is_public=is_public,
+        )
+        Animal_Sighting.objects.create(
+            sighting=sighting,
+            common_name=species.common_name,
+            species=species.scientific_name,
+            species_record=species,
+        )
+        return sighting
+
+    def ids(self, query=""):
+        response = self.client.get(f"/api/sightings/{query}")
+        self.assertEqual(response.status_code, 200)
+        return {row["id"] for row in response.json()}
+
+    # ---------------- search and filtering ----------------
+
+    def test_list_excludes_private_and_includes_metadata(self):
+        rows = self.client.get("/api/sightings/").json()
+
+        self.assertEqual(len(rows), 3)
+        self.assertNotIn(self.private.id, {r["id"] for r in rows})
+
+        deer = next(r for r in rows if r["id"] == self.deer_mountain.id)
+        self.assertEqual(deer["species_id"], self.deer.id)
+        self.assertEqual(deer["category"], "Mammal")
+        self.assertEqual(deer["region_name"], "Small Box")
+
+    def test_filter_by_species(self):
+        self.assertEqual(
+            self.ids(f"?species={self.deer.id}"),
+            {self.deer_mountain.id, self.deer_ocean.id},
+        )
+
+    def test_filter_by_category(self):
+        self.assertEqual(self.ids("?category=Bird"), {self.hawk_mountain.id})
+
+    def test_filter_by_region_uses_smallest_box(self):
+        self.assertEqual(
+            self.ids(f"?region={self.mountain.id}"),
+            {self.deer_mountain.id, self.hawk_mountain.id},
+        )
+        self.assertEqual(
+            self.ids(f"?region={self.ocean.id}"), {self.deer_ocean.id}
+        )
+
+    def test_filter_by_behavior(self):
+        self.assertEqual(self.ids("?behavior=HUNTING"), {self.hawk_mountain.id})
+
+    def test_filter_by_date_range_is_inclusive(self):
+        self.assertEqual(
+            self.ids("?date_from=2026-11-01&date_to=2026-11-20"),
+            {self.deer_mountain.id, self.hawk_mountain.id},
+        )
+
+    def test_text_search(self):
+        self.assertEqual(self.ids("?q=fawns"), {self.deer_mountain.id})
+        self.assertEqual(self.ids("?q=buteo"), {self.hawk_mountain.id})
+
+    def test_combined_filters(self):
+        self.assertEqual(
+            self.ids(f"?species={self.deer.id}&behavior=FEEDING"),
+            {self.deer_mountain.id},
+        )
+
+    def test_invalid_filters_rejected(self):
+        for query in [
+            "?behavior=DANCING",
+            "?species=abc",
+            "?region=-1",
+            "?date_from=11/01/2026",
+            "?date_from=2026-11-10&date_to=2026-11-01",
+        ]:
+            with self.subTest(query=query):
+                response = self.client.get(f"/api/sightings/{query}")
+                self.assertEqual(response.status_code, 400)
+
+    # ---------------- region assignment ----------------
+
+    def test_new_sighting_is_assigned_a_region(self):
+        token = Token.objects.create(user=self.user)
+
+        response = self.client.post(
+            "/api/sightings/",
+            data=json.dumps({
+                "species": "Mule Deer",
+                "latitude": 32.9,
+                "longitude": -116.6,
+                "observedAt": "2026-11-28T12:00:00Z",
+                "animalCount": 1,
+            }),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Token {token.key}",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        sighting = Sighting.objects.get(id=response.json()["id"])
+        self.assertEqual(sighting.region_id, self.mountain.id)
+
+    def test_region_lookup(self):
+        response = self.client.get("/api/regions/lookup/?lat=32.9&lon=-116.6")
+        self.assertEqual(response.json()["region"]["name"], "Small Box")
+
+        response = self.client.get("/api/regions/lookup/?lat=0&lon=0")
+        self.assertIsNone(response.json()["region"])
+
+        response = self.client.get("/api/regions/lookup/?lat=abc&lon=0")
+        self.assertEqual(response.status_code, 400)
+
+    # ---------------- species ----------------
+
+    def test_species_list_counts_public_sightings(self):
+        rows = self.client.get("/api/species/").json()
+        counts = {r["common_name"]: r["sighting_count"] for r in rows}
+
+        self.assertEqual(counts["Mule Deer"], 2)
+        self.assertEqual(counts["Red-tailed Hawk"], 1)
+
+    def test_species_detail(self):
+        response = self.client.get(f"/api/species/{self.deer.id}/")
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+        self.assertEqual(data["common_name"], "Mule Deer")
+        self.assertEqual(data["category"], "Mammal")
+        self.assertEqual(data["stats"]["sighting_count"], 2)
+        self.assertEqual(data["stats"]["animal_count"], 4)
+        self.assertEqual(len(data["hunting_seasons"]), 1)
+        self.assertEqual(len(data["recent_sightings"]), 2)
+        self.assertEqual(len(data["monthly"]), 12)
+        self.assertEqual(
+            {b["behavior"] for b in data["behaviors"]},
+            {"FEEDING", "MOVING"},
+        )
+
+    def test_species_detail_not_found(self):
+        response = self.client.get("/api/species/999999/")
+        self.assertEqual(response.status_code, 404)
+
+    # ---------------- stats ----------------
+
+    def test_stats(self):
+        data = self.client.get("/api/stats/").json()
+
+        self.assertEqual(data["totals"]["sightings"], 3)
+        self.assertEqual(data["totals"]["animals"], 5)
+        self.assertEqual(data["totals"]["species"], 2)
+        self.assertEqual(data["totals"]["regions"], 2)
+
+        self.assertEqual(data["top_species"][0]["name"], "Mule Deer")
+        self.assertEqual(data["top_species"][0]["sightings"], 2)
+
+        regions = {r["name"]: r["sightings"] for r in data["regions"]}
+        self.assertEqual(regions["Small Box"], 2)
+        self.assertEqual(regions["Big Box"], 1)
+        self.assertEqual(regions["Empty Region"], 0)
+
+        self.assertEqual(len(data["monthly"]), 12)
+        self.assertEqual(
+            sum(m["sightings"] for m in data["monthly"]),
+            sum(
+                1 for s in Sighting.objects.filter(is_public=True)
+                if s.observed_at >= self.month_start(11)
+            ),
+        )
+
+    def month_start(self, months_back):
+        now = datetime.now(timezone.utc)
+        year, month = now.year, now.month - months_back
+        while month < 1:
+            month += 12
+            year -= 1
+        return datetime(year, month, 1, tzinfo=timezone.utc)

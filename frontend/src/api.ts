@@ -1,5 +1,11 @@
 
 import type {
+  PublicSighting,
+  Region,
+  SightingFilters,
+  SpeciesDetail,
+  SpeciesSummary,
+  StatsResponse,
   PersonalSightingApiResponse,
   SightingUpdatePayload,
   SightingUpdateResponse,
@@ -127,4 +133,75 @@ export function deleteSighting(
       signal,
     }
   );
+}
+
+/* =========================================================
+   Public Explore / Species / Stats API
+   ========================================================= */
+
+async function publicRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, { signal });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    throw new ApiError(
+      typeof data?.error === "string"
+        ? data.error
+        : `Request failed (HTTP ${response.status}).`,
+      response.status
+    );
+  }
+
+  return (await response.json()) as T;
+}
+
+// Only non-empty filters are sent to the backend.
+export function filtersToQuery(filters: Partial<SightingFilters>): string {
+  const params = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export function getSightings(
+  filters: Partial<SightingFilters> = {},
+  signal?: AbortSignal
+): Promise<PublicSighting[]> {
+  return publicRequest(`/api/sightings/${filtersToQuery(filters)}`, signal);
+}
+
+export function getSpeciesList(signal?: AbortSignal): Promise<SpeciesSummary[]> {
+  return publicRequest("/api/species/", signal);
+}
+
+export function getSpeciesDetail(
+  speciesId: number,
+  signal?: AbortSignal
+): Promise<SpeciesDetail> {
+  return publicRequest(`/api/species/${speciesId}/`, signal);
+}
+
+export function getRegions(signal?: AbortSignal): Promise<Region[]> {
+  return publicRequest("/api/regions/", signal);
+}
+
+export function getStats(signal?: AbortSignal): Promise<StatsResponse> {
+  return publicRequest("/api/stats/", signal);
+}
+
+export async function lookupRegion(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal
+): Promise<Pick<Region, "id" | "name" | "region_type"> | null> {
+  const data = await publicRequest<{
+    region: Pick<Region, "id" | "name" | "region_type"> | null;
+  }>(`/api/regions/lookup/?lat=${latitude}&lon=${longitude}`, signal);
+
+  return data.region;
 }

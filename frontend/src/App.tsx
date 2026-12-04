@@ -15,6 +15,10 @@ import SignupPage from "./pages/SignupPage";
 import MySightingsPage from "./pages/MySightingsPage";
 import EditSightingPage from "./pages/EditSightingPage";
 import AuthProvider from "./auth/AuthProvider";
+import ExplorePage from "./pages/ExplorePage";
+import SpeciesListPage from "./pages/SpeciesListPage";
+import SpeciesDetailPage from "./pages/SpeciesDetailPage";
+import StatsPage from "./pages/StatsPage";
 
 export default function App() {
   const [isOpen, setIsOpen] = useState(false);
@@ -38,6 +42,10 @@ export default function App() {
               element={<EditSightingPage />}
             />
             <Route path="/" element={<HomePage />} />
+            <Route path="/sightings" element={<ExplorePage />} />
+            <Route path="/species" element={<SpeciesListPage />} />
+            <Route path="/species/:id" element={<SpeciesDetailPage />} />
+            <Route path="/stats" element={<StatsPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/blog" element={<BlogPage />} />
             <Route path="/links" element={<LinksPage />} />

@@ -28,11 +28,15 @@ export default function Sidebar({ isOpen, onToggle, onClose }: Props) {
         </button>
 
         <div className={`nav-links ${isOpen ? "open" : ""}`}>
-          <Link to="/" onClick={onClose}>
+          <Link to="/sightings" onClick={onClose}>
             Explore
           </Link>
-          {/* <Link to="/" onClick={onClose}>Species</Link> */}
-          {/* <Link to="/" onClick={onClose}>Stats</Link> */}
+          <Link to="/species" onClick={onClose}>
+            Species
+          </Link>
+          <Link to="/stats" onClick={onClose}>
+            Stats
+          </Link>
           <Link to="/blog" onClick={onClose}>
             Blog
           </Link>

@@ -419,3 +419,73 @@
   border-radius: 10px;
   isolation: isolate;
 }
+
+/* =========================================================
+   REPORT FORM - LOCATION / GPS
+   ========================================================= */
+
+.location-fieldset {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+  margin: 0;
+  min-width: 0;
+}
+
+.location-fieldset legend {
+  padding: 0 6px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.gps-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.gps-button {
+  flex: 0 0 auto;
+}
+
+.gps-button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.gps-status {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.gps-status-error {
+  color: #a12626;
+}
+
+.coordinate-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.location-picker {
+  height: 300px;
+  cursor: crosshair;
+}
+
+.region-hint {
+  margin: 10px 0 0;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .coordinate-inputs {
+    grid-template-columns: 1fr;
+  }
+}

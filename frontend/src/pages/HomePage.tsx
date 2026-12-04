@@ -66,7 +66,10 @@ export default function HomePage() {
               Report a Sighting
             </button>
 
-            <button className="secondary-button">
+            <button
+              className="secondary-button"
+              onClick={() => navigate("/sightings")}
+            >
               Explore Sightings
             </button>
           </div>
@@ -106,7 +109,10 @@ export default function HomePage() {
             <h2>Recent Sightings</h2>
           </div>
 
-          <button className="text-button">
+          <button
+            className="text-button"
+            onClick={() => navigate("/sightings?view=list")}
+          >
             View All Sightings
           </button>
         </div>
@@ -162,9 +168,15 @@ export default function HomePage() {
           <h2>Start Exploring</h2>
 
           <div className="guide-links">
-            <button>Browse Species</button>
-            <button>Find Wildlife</button>
-            <button>View Hunting Seasons</button>
+            <button onClick={() => navigate("/species")}>
+              Browse Species
+            </button>
+            <button onClick={() => navigate("/sightings")}>
+              Find Wildlife
+            </button>
+            <button onClick={() => navigate("/stats")}>
+              Wildlife Statistics
+            </button>
           </div>
         </div>
       </section>

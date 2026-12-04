@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import {
   SIGHTING_TYPE_LABELS,
@@ -18,7 +19,7 @@ type Props = {
   sighting: Sighting | SightingApiResponse;
 };
 
-function SpeciesPhotograph({
+export function SpeciesPhotograph({
   photo,
 }: {
   photo: SpeciesImage | undefined;
@@ -148,6 +149,16 @@ export default function SightingCard({ sighting }: Props) {
       ? sighting.notes
       : sighting.description;
 
+  const speciesId =
+    "species_id" in sighting && typeof sighting.species_id === "number"
+      ? sighting.species_id
+      : null;
+
+  const regionName =
+    "region_name" in sighting && typeof sighting.region_name === "string"
+      ? sighting.region_name
+      : null;
+
   const latitude =
     "locationLatitude" in sighting
       ? sighting.locationLatitude
@@ -180,7 +191,13 @@ export default function SightingCard({ sighting }: Props) {
             {SIGHTING_TYPE_LABELS[sighting.sighting_type]}
           </span>
 
-          <h3 className="sighting-name">{commonName}</h3>
+          <h3 className="sighting-name">
+            {speciesId ? (
+              <Link to={`/species/${speciesId}`}>{commonName}</Link>
+            ) : (
+              commonName
+            )}
+          </h3>
 
           {speciesPhoto && (
             <span className="sighting-scientific-name">
@@ -215,6 +232,13 @@ export default function SightingCard({ sighting }: Props) {
           <span className="detail-label">Observed</span>
           <strong>{when}</strong>
         </div>
+
+        {regionName && (
+          <div className="sighting-detail">
+            <span className="detail-label">Region</span>
+            <strong>{regionName}</strong>
+          </div>
+        )}
 
         {latitude != null && longitude != null && (
           <div className="sighting-detail">

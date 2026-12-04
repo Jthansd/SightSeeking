@@ -1,8 +1,37 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { API_URL } from "../api";
+import { API_URL, lookupRegion } from "../api";
 import { useAuth } from "../auth/authContext";
+import LocationPicker from "../components/LocationPicker";
+
+type GpsStatus =
+  | { state: "idle" }
+  | { state: "locating" }
+  | { state: "found"; accuracy: number }
+  | { state: "error"; message: string };
+
+// Current local time in the format a datetime-local input expects.
+function nowForInput() {
+  const now = new Date();
+  now.setSeconds(0, 0);
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function geolocationErrorMessage(error: GeolocationPositionError) {
+  switch (error.code) {
+    case error.PERMISSION_DENIED:
+      return "Location permission was denied. Allow location access in your browser, or pick the spot on the map.";
+    case error.POSITION_UNAVAILABLE:
+      return "Your location is unavailable right now. Pick the spot on the map instead.";
+    case error.TIMEOUT:
+      return "Finding your location took too long. Try again or pick the spot on the map.";
+    default:
+      return "Couldn't detect your location. Pick the spot on the map instead.";
+  }
+}
 
 type SpeciesOption = {
   id: number;
@@ -22,11 +51,19 @@ export default function ReportSightingPage() {
     species: "",
     latitude: "",
     longitude: "",
-    observedAt: "",
+    observedAt: nowForInput(),
     animalCount: 1,
     behavior: "",
     notes: "",
   });
+
+  const [gpsStatus, setGpsStatus] = useState<GpsStatus>({ state: "idle" });
+  // Region for the chosen point, tagged with the coordinates it belongs to.
+  const [regionLookup, setRegionLookup] = useState<{
+    key: string;
+    name: string | null;
+  } | null>(null);
+  const autoDetected = useRef(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +90,87 @@ export default function ReportSightingPage() {
     loadSpecies();
   }, []);
 
+  const setCoordinates = useCallback((latitude: number, longitude: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      latitude: String(latitude),
+      longitude: String(longitude),
+    }));
+  }, []);
+
+  // Fill latitude/longitude from the device's GPS (or network location).
+  const detectLocation = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      setGpsStatus({
+        state: "error",
+        message: "This browser can't share its location. Pick the spot on the map instead.",
+      });
+      return;
+    }
+
+    setGpsStatus({ state: "locating" });
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        setCoordinates(
+          Math.round(latitude * 1e6) / 1e6,
+          Math.round(longitude * 1e6) / 1e6
+        );
+        setGpsStatus({ state: "found", accuracy: Math.round(accuracy) });
+      },
+      (error) => {
+        setGpsStatus({ state: "error", message: geolocationErrorMessage(error) });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  }, [setCoordinates]);
+
+  // Detect the location automatically once the reporting form is shown.
+  useEffect(() => {
+    if (!user || autoDetected.current) return;
+    autoDetected.current = true;
+    detectLocation();
+  }, [user, detectLocation]);
+
+  const latitudeValue = Number(formData.latitude);
+  const longitudeValue = Number(formData.longitude);
+  const hasValidCoordinates =
+    formData.latitude.trim() !== "" &&
+    formData.longitude.trim() !== "" &&
+    Number.isFinite(latitudeValue) &&
+    Number.isFinite(longitudeValue) &&
+    Math.abs(latitudeValue) <= 90 &&
+    Math.abs(longitudeValue) <= 180;
+
+  const coordinateKey = hasValidCoordinates
+    ? `${latitudeValue},${longitudeValue}`
+    : "";
+  const regionName =
+    coordinateKey && regionLookup?.key === coordinateKey
+      ? regionLookup.name
+      : undefined;
+
+  // Show which region the chosen point falls in.
+  useEffect(() => {
+    if (!hasValidCoordinates) return;
+
+    const controller = new AbortController();
+    const key = `${latitudeValue},${longitudeValue}`;
+    const timer = setTimeout(() => {
+      lookupRegion(latitudeValue, longitudeValue, controller.signal)
+        .then((region) => setRegionLookup({ key, name: region ? region.name : null }))
+        .catch(() => {
+          // The hint is optional; failures just hide it.
+        });
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [hasValidCoordinates, latitudeValue, longitudeValue]);
+
   function handleChange(
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -64,6 +182,11 @@ export default function ReportSightingPage() {
       ...prev,
       [name]: name === "animalCount" ? Number(value) : value,
     }));
+
+    // Typed coordinates replace the detected ones.
+    if (name === "latitude" || name === "longitude") {
+      setGpsStatus({ state: "idle" });
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -164,7 +287,7 @@ export default function ReportSightingPage() {
         species: "",
         latitude: "",
         longitude: "",
-        observedAt: "",
+        observedAt: nowForInput(),
         animalCount: 1,
         behavior: "",
         notes: "",
@@ -220,7 +343,7 @@ export default function ReportSightingPage() {
                     Sign Up
                   </Link>
                   <Link
-                    to="/home"
+                    to="/sightings"
                     state={{ from: "/report" }}
                     className="button tertiary-button"
                   >
@@ -295,39 +418,89 @@ export default function ReportSightingPage() {
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="latitude">Latitude</label>
+            <fieldset className="form-group full-width location-fieldset">
+              <legend>Location</legend>
 
-              <input
-                id="latitude"
-                name="latitude"
-                type="number"
-                step="any"
-                min="-90"
-                max="90"
-                placeholder="Example: 32.9595"
-                value={formData.latitude}
-                onChange={handleChange}
-                required
+              <div className="gps-row">
+                <button
+                  type="button"
+                  className="secondary-button gps-button"
+                  onClick={detectLocation}
+                  disabled={gpsStatus.state === "locating"}
+                >
+                  {gpsStatus.state === "locating"
+                    ? "Detecting location…"
+                    : "Use my current location"}
+                </button>
+
+                <p
+                  className={`gps-status ${gpsStatus.state === "error" ? "gps-status-error" : ""}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {gpsStatus.state === "locating" &&
+                    "Finding your location. Your browser may ask for permission."}
+                  {gpsStatus.state === "found" &&
+                    `Location detected (accurate to about ${gpsStatus.accuracy.toLocaleString()} m). Drag the pin to adjust.`}
+                  {gpsStatus.state === "error" && gpsStatus.message}
+                  {gpsStatus.state === "idle" &&
+                    "Click the map, drag the pin, or type coordinates."}
+                </p>
+              </div>
+
+              <div className="coordinate-inputs">
+                <div className="form-group">
+                  <label htmlFor="latitude">Latitude</label>
+
+                  <input
+                    id="latitude"
+                    name="latitude"
+                    type="number"
+                    step="any"
+                    min="-90"
+                    max="90"
+                    placeholder="Example: 32.9595"
+                    value={formData.latitude}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="longitude">Longitude</label>
+
+                  <input
+                    id="longitude"
+                    name="longitude"
+                    type="number"
+                    step="any"
+                    min="-180"
+                    max="180"
+                    placeholder="Example: -116.5797"
+                    value={formData.longitude}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <LocationPicker
+                latitude={hasValidCoordinates ? latitudeValue : null}
+                longitude={hasValidCoordinates ? longitudeValue : null}
+                onChange={(lat, lon) => {
+                  setCoordinates(lat, lon);
+                  setGpsStatus({ state: "idle" });
+                }}
               />
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="longitude">Longitude</label>
-
-              <input
-                id="longitude"
-                name="longitude"
-                type="number"
-                step="any"
-                min="-180"
-                max="180"
-                placeholder="Example: -116.5797"
-                value={formData.longitude}
-                onChange={handleChange}
-                required
-              />
-            </div>
+              {hasValidCoordinates && regionName !== undefined && (
+                <p className="region-hint">
+                  {regionName
+                    ? <>Region: <strong>{regionName}</strong></>
+                    : "This spot is outside the San Diego County regions we track."}
+                </p>
+              )}
+            </fieldset>
 
             <div className="form-group">
               <label htmlFor="animalCount">Number Spotted</label>

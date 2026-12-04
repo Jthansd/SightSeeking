@@ -1,0 +1,162 @@
+@import "./StatsPage.css";
+
+/* ---------- Species list ---------- */
+
+.species-filters {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
+.species-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.species-tile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.species-tile:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.species-tile-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--surface-soft);
+}
+
+.species-tile-body {
+  padding: 14px 16px 16px;
+}
+
+.species-tile-body h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.card .species-sci,
+.species-sci {
+  margin: 2px 0 0;
+  font-style: italic;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card .species-tile-meta {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+/* ---------- Species detail ---------- */
+
+.breadcrumb {
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.species-hero {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 1.3fr;
+  gap: 28px;
+  padding: 22px;
+  margin-bottom: 18px;
+  align-items: start;
+}
+
+.species-hero.card:hover {
+  transform: none;
+}
+
+.species-hero-photo .species-photo-image {
+  aspect-ratio: 4 / 3;
+}
+
+.species-hero h1 {
+  margin: 6px 0 0;
+  color: var(--text-h);
+  font-size: 2.2rem;
+  line-height: 1.15;
+}
+
+.species-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.species-tags .tag {
+  margin-bottom: 0;
+}
+
+.tag-status {
+  background: #fdf6dc;
+  border-color: #efe0a6;
+  color: #5a4a0f;
+}
+
+.card .species-sci-large {
+  font-size: 1.1rem;
+}
+
+.card .species-description {
+  margin: 16px 0 20px;
+  color: var(--text);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.species-map {
+  height: 360px;
+  margin-top: 14px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.seasons-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.seasons-table th,
+.seasons-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.seasons-table th {
+  color: var(--text-h);
+  font-size: 0.82rem;
+}
+
+@media (max-width: 760px) {
+  .species-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .species-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .species-hero h1 {
+    font-size: 1.8rem;
+  }
+}

@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { API_URL, lookupRegion } from "../api";
 import { useAuth } from "../auth/authContext";
 import LocationPicker from "../components/LocationPicker";
@@ -42,13 +42,15 @@ type SpeciesOption = {
 
 export default function ReportSightingPage() {
   const navigate = useNavigate();
+  // A species page links here with ?species=<common name> to pre-fill it.
+  const [searchParams] = useSearchParams();
   const { user, token, loading: authLoading, clearSession } = useAuth();
 
   const [speciesOptions, setSpeciesOptions] = useState<SpeciesOption[]>([]);
   const [speciesLoading, setSpeciesLoading] = useState(true);
 
   const [formData, setFormData] = useState({
-    species: "",
+    species: searchParams.get("species") ?? "",
     latitude: "",
     longitude: "",
     observedAt: nowForInput(),
@@ -330,21 +332,21 @@ export default function ReportSightingPage() {
                 <div className="hero-actions">
                   <Link
                     to="/login"
-                    state={{ from: "/report" }}
+                    state={{ from: `/report${searchParams.size ? `?${searchParams}` : ""}` }}
                     className="button primary-button"
                   >
                     Log In
                   </Link>
                   <Link
                     to="/signup"
-                    state={{ from: "/report" }}
+                    state={{ from: `/report${searchParams.size ? `?${searchParams}` : ""}` }}
                     className="button secondary-button"
                   >
                     Sign Up
                   </Link>
                   <Link
                     to="/sightings"
-                    state={{ from: "/report" }}
+                    state={{ from: `/report${searchParams.size ? `?${searchParams}` : ""}` }}
                     className="button tertiary-button"
                   >
                     View Sightings

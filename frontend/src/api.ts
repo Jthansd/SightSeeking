@@ -205,3 +205,23 @@ export async function lookupRegion(
 
   return data.region;
 }
+
+export type HuntingSeasonRow = {
+  id: number;
+  species: string;
+  zone: string;
+  weapon: string;
+  open_month_day: string;
+  close_month_day: string;
+  notes: string;
+};
+
+export function getHuntingSeasons(signal?: AbortSignal): Promise<HuntingSeasonRow[]> {
+  return publicRequest("/api/hunting_seasons/", signal);
+}
+
+export function getHabitats(
+  signal?: AbortSignal
+): Promise<{ id: number; name: string }[]> {
+  return publicRequest("/api/habitats/", signal);
+}

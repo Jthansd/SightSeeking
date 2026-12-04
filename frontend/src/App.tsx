@@ -19,6 +19,10 @@ import ExplorePage from "./pages/ExplorePage";
 import SpeciesListPage from "./pages/SpeciesListPage";
 import SpeciesDetailPage from "./pages/SpeciesDetailPage";
 import StatsPage from "./pages/StatsPage";
+import HuntingSeasonsPage from "./pages/HuntingSeasonsPage";
+import FinderPage from "./pages/FinderPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import ScrollToTop from "./components/ScrollToTop";
 
 export default function App() {
   const [isOpen, setIsOpen] = useState(false);
@@ -27,6 +31,7 @@ export default function App() {
     // AuthProvider makes the logged-in user available to every page.
     <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Sidebar
           isOpen={isOpen}
           onToggle={() => setIsOpen(!isOpen)}
@@ -46,6 +51,8 @@ export default function App() {
             <Route path="/species" element={<SpeciesListPage />} />
             <Route path="/species/:id" element={<SpeciesDetailPage />} />
             <Route path="/stats" element={<StatsPage />} />
+            <Route path="/finder" element={<FinderPage />} />
+            <Route path="/hunting-seasons" element={<HuntingSeasonsPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/blog" element={<BlogPage />} />
             <Route path="/links" element={<LinksPage />} />
@@ -53,6 +60,7 @@ export default function App() {
             <Route path="/source-code" element={<SourceCode />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
       </BrowserRouter>

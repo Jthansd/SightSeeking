@@ -6,19 +6,8 @@ import SightingCard, { SpeciesPhotograph } from "../components/SightingCard";
 import SightingsMap from "../components/SightingsMap";
 import { getSpeciesImage } from "../data/speciesImages";
 import { BEHAVIOR_LABELS, type SpeciesDetail } from "../types";
+import { formatMonthDay } from "../utils/seasons";
 import "./SpeciesPages.css";
-
-// "10-11" -> "Oct 11"
-function formatMonthDay(value: string) {
-  const [month, day] = value.split("-").map(Number);
-  if (!month || !day) return value;
-
-  return new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 function formatDate(value: string | null) {
   return value
@@ -132,7 +121,10 @@ export default function SpeciesDetailPage() {
             <Link to={`/sightings?species=${species.id}`} className="button primary-button">
               Explore these sightings
             </Link>
-            <Link to="/report" className="button secondary-button">
+            <Link
+              to={`/report?species=${encodeURIComponent(species.common_name)}`}
+              className="button secondary-button"
+            >
               Report a sighting
             </Link>
           </div>

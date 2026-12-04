@@ -160,3 +160,74 @@
     font-size: 1.8rem;
   }
 }
+
+/* ---------- Hunting seasons ---------- */
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  font-weight: 600;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.checkbox-field input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green-2);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.seasons-table th[scope="row"] {
+  font-size: 0.92rem;
+  color: var(--text-h);
+}
+
+.season-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.season-open {
+  background: #eef5ef;
+  border-color: #c9dccc;
+  color: var(--green);
+}
+
+/* ---------- Finder ---------- */
+
+.finder-controls {
+  grid-template-columns: 2fr 1fr auto;
+}
+
+.finder-message {
+  margin: -4px 0 14px;
+}
+
+.species-tile-body .text-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.species-tile-body h3 a {
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .finder-controls {
+    grid-template-columns: 1fr;
+  }
+}

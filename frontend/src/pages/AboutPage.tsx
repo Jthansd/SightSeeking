@@ -18,7 +18,7 @@ export default function AboutPage() {
       <section>
         <h2>Our Mission</h2>
         <p>
-          At sight seeking, our mission is to inspire and empower individuals to connect with nature by providing a user-friendly platform that facilitates the discovery and sharing of wildlife sightings. We aim to foster a community of outdoor enthusiasts who can learn from each other's experiences, contribute to the collective knowledge of local ecosystems, and promote outdoor activities.
+          At Sight Seeking, our mission is to inspire and empower individuals to connect with nature by providing a user-friendly platform that facilitates the discovery and sharing of wildlife sightings. We aim to foster a community of outdoor enthusiasts who can learn from each other's experiences, contribute to the collective knowledge of local ecosystems, and promote outdoor activities.
         </p>
       </section>
 
@@ -29,7 +29,7 @@ export default function AboutPage() {
         </p>
         <h2>The Solution</h2>
         <p>
-          Sight Seeking addresses these challenges by providing a dedicated platform for wildlife enthusiasts to share their sightings and experiences. Users will view sightings posted on our platform and used it for as a resource for disocvering wildlife that they may not know exists around them. Saw a post with an awesome view of the beach? Travel to those locations to experience t for yourself? Caught a rare species of fish? Let others know so they can try? Are you out of town and looking for new adventures? Check out the listings in your area. We believe sight seeking could turn into a small startup one day largely due to the lack of competition in the market. Additionally, by offering a free platform for users to share their wildlife sightings, we make it easy for everyone to participate and contribute to the community.
+          Sight Seeking addresses these challenges by providing a dedicated platform for wildlife enthusiasts to share their sightings and experiences. Users can view sightings posted on our platform and use them as a resource for discovering wildlife that they may not know exists around them. Saw a post with an awesome view of the beach? Travel to those locations to experience it for yourself! Caught a rare species of fish? Let others know so they can try? Are you out of town and looking for new adventures? Check out the listings in your area. We believe Sight Seeking could turn into a small startup one day largely due to the lack of competition in the market. Additionally, by offering a free platform for users to share their wildlife sightings, we make it easy for everyone to participate and contribute to the community.
         </p>
 
       </section>

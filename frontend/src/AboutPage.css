@@ -119,3 +119,66 @@
     padding: 28px 16px 50px;
   }
 }
+
+/* =========================================================
+   INSTRUCTIONS PAGE
+   Long-form reading is easier left-aligned.
+   ========================================================= */
+
+.instructions-page section {
+  text-align: left;
+  scroll-margin-top: 80px;
+}
+
+.instructions-page section h2 {
+  text-align: center;
+}
+
+.instructions-toc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.instructions-toc a {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.instructions-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 20px 0 0;
+}
+
+.instructions-list dt {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.instructions-list dd {
+  margin: 0;
+}
+
+.instructions-steps li,
+.instructions-bullets li {
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .instructions-list {
+    grid-template-columns: 1fr;
+  }
+
+  .instructions-list dd {
+    margin-bottom: 8px;
+  }
+}

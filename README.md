@@ -40,6 +40,25 @@ npm run dev
 Open http://localhost:5173 (use `localhost`, not `127.0.0.1`, because of CORS).
 Both servers must be running at the same time, each in its own terminal.
 
+## Explore, species and stats API
+
+All are public `GET` endpoints and only count public sightings.
+
+| Endpoint | Purpose |
+|---|---|
+| `/api/sightings/` | Sightings, filterable with `q` (text search), `species` (id), `category`, `region` (id), `behavior`, `date_from`, `date_to` (`YYYY-MM-DD`, inclusive) |
+| `/api/species/` | All species, with `sighting_count` |
+| `/api/species/<id>/` | One species: totals, top regions, behaviors, monthly counts, hunting seasons, recent sightings |
+| `/api/stats/` | Dashboard data: totals, most spotted species, activity per region, behaviors, sightings per month (last 12) |
+| `/api/regions/lookup/?lat=&lon=` | The region a point falls in (used by the report form) |
+
+Region boxes overlap, so a point belongs to the **smallest** box containing it. New and edited
+sightings store that region; older rows without one are resolved from their coordinates at query time.
+
+Frontend pages: `/sightings` (filters + clustered map), `/species`, `/species/:id`, `/stats`.
+The report form detects the user's location automatically (browser permission required; works on
+`localhost` and HTTPS only) and lets them adjust it on a map.
+
 ## Workflow
 
 - Do not commit directly to `main`. Create a branch, push it, and open a pull request.

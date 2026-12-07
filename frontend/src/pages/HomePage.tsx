@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SightingCard from "../components/SightingCard";
 import type { SightingApiResponse } from "../types";
-import { API_URL } from "../api";
+import { API_URL, getHabitats, getRegions, getSpeciesList } from "../api";
 import SightingsMap from "../components/SightingsMap";
 
 export default function HomePage() {
@@ -11,6 +11,34 @@ export default function HomePage() {
   const [sightings, setSightings] = useState<SightingApiResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<{
+    species: number;
+    regions: number;
+    habitats: number;
+  } | null>(null);
+
+  // Reference-data counts for the Community Snapshot.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    Promise.all([
+      getSpeciesList(controller.signal),
+      getRegions(controller.signal),
+      getHabitats(controller.signal),
+    ])
+      .then(([species, regions, habitats]) =>
+        setCatalog({
+          species: species.length,
+          regions: regions.length,
+          habitats: habitats.length,
+        })
+      )
+      .catch((err) => {
+        if (!controller.signal.aborted) console.error(err);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +94,10 @@ export default function HomePage() {
               Report a Sighting
             </button>
 
-            <button className="secondary-button">
+            <button
+              className="secondary-button"
+              onClick={() => navigate("/sightings")}
+            >
               Explore Sightings
             </button>
           </div>
@@ -77,22 +108,24 @@ export default function HomePage() {
 
           <div className="stat-grid">
             <div className="stat-item">
-              <span className="stat-number">{sightings.length}</span>
+              <span className="stat-number">
+                {loading ? "–" : sightings.length}
+              </span>
               <span className="stat-label">Sightings</span>
             </div>
 
             <div className="stat-item">
-              <span className="stat-number">40</span>
+              <span className="stat-number">{catalog?.species ?? "–"}</span>
               <span className="stat-label">Species</span>
             </div>
 
             <div className="stat-item">
-              <span className="stat-number">18</span>
+              <span className="stat-number">{catalog?.regions ?? "–"}</span>
               <span className="stat-label">Regions</span>
             </div>
 
             <div className="stat-item">
-              <span className="stat-number">15</span>
+              <span className="stat-number">{catalog?.habitats ?? "–"}</span>
               <span className="stat-label">Habitats</span>
             </div>
           </div>
@@ -106,7 +139,10 @@ export default function HomePage() {
             <h2>Recent Sightings</h2>
           </div>
 
-          <button className="text-button">
+          <button
+            className="text-button"
+            onClick={() => navigate("/sightings?view=list")}
+          >
             View All Sightings
           </button>
         </div>
@@ -162,9 +198,15 @@ export default function HomePage() {
           <h2>Start Exploring</h2>
 
           <div className="guide-links">
-            <button>Browse Species</button>
-            <button>Find Wildlife</button>
-            <button>View Hunting Seasons</button>
+            <button onClick={() => navigate("/species")}>
+              Browse Species
+            </button>
+            <button onClick={() => navigate("/sightings")}>
+              Find Wildlife
+            </button>
+            <button onClick={() => navigate("/stats")}>
+              Wildlife Statistics
+            </button>
           </div>
         </div>
       </section>

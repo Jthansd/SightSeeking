@@ -1,0 +1,81 @@
+@import "./ExplorePage.css";
+
+.stats-heading {
+  margin-bottom: 22px;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.stat-tiles .card:hover,
+.stats-panel.card:hover {
+  transform: none;
+}
+
+.stat-tile-date {
+  font-size: 1.35rem;
+}
+
+.stats-panel {
+  padding: 20px 22px;
+  margin-bottom: 18px;
+}
+
+.stats-panel h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--text-h);
+}
+
+.stats-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.card .stats-panel-subtitle,
+.stats-panel-subtitle {
+  margin: 4px 0 14px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.stats-panel-heading .stats-panel-subtitle {
+  margin-bottom: 0;
+}
+
+.stats-subheading {
+  margin-top: 24px !important;
+  margin-bottom: 10px !important;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.stats-grid .stats-panel {
+  margin-bottom: 0;
+}
+
+.stats-grid + * {
+  margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-tile-hero .stat-tile-value {
+    font-size: 2.6rem;
+  }
+}

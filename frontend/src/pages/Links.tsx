@@ -12,7 +12,7 @@ export default function Links() {
         <a href="https://drive.google.com/file/d/1mFd9bCeoJsR1BV-cbqWOslptTu8up39b/view?usp=sharing" target="_blank" rel="noopener noreferrer">
           Phase 1 Report
         </a>
-        <a href="https://docs.google.com/presentation/d/1P76GHrz5OjNYy5pwG2VSYpTs5RfgvrJk/edit?usp=sharing&ouid=111931336902394150184&rtpof=true&sd=true" target="_blank" rel="noopener noreferrer">
+        <a href="https://docs.google.com/presentation/d/1Uyxo6VRn4gpQFOW3Un6CpmJ_3pk9Js9Q/edit?usp=sharing&ouid=113964742563365653281&rtpof=true&sd=true" target="_blank" rel="noopener noreferrer">
           Final Presentation Slides
         </a>
         <a href="" target="_blank" rel="noopener noreferrer">

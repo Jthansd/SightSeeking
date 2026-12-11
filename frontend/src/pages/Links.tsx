@@ -18,6 +18,9 @@ export default function Links() {
         <a href="" target="_blank" rel="noopener noreferrer">
           Final Phase Report
         </a>
+        <a href="https://drive.google.com/file/d/1r5LtEdSLQc4cnUzn0rfXzV41SQ9sGi3X/view?usp=sharing" target="_blank" rel="noopener noreferrer">
+          Code Contribution Descriptions
+        </a>
         <Link to="/source-code">Github and Source Code Summary</Link>
       </div>
     </div>

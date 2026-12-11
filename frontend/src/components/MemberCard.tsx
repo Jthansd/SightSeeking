@@ -25,7 +25,9 @@ export default function MemberCard({ member, show = "bio" }: Props) {
 
       <div className="member-card-content">
         <h4>{member.name}</h4>
-        {textToShow && <p>{textToShow}</p>}
+        {textToShow
+          ?.split("\n\n")
+          .map((paragraph, i) => <p key={i}>{paragraph}</p>)}
       </div>
     </div>
   );

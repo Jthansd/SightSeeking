@@ -15,7 +15,7 @@ export default function Links() {
         <a href="https://docs.google.com/presentation/d/1Uyxo6VRn4gpQFOW3Un6CpmJ_3pk9Js9Q/edit?usp=sharing&ouid=113964742563365653281&rtpof=true&sd=true" target="_blank" rel="noopener noreferrer">
           Final Presentation Slides
         </a>
-        <a href="" target="_blank" rel="noopener noreferrer">
+        <a href="https://drive.google.com/file/d/1O5XS1HBTyxNQQfMnrCSEa2n8c5bRucv6/view?usp=sharing" target="_blank" rel="noopener noreferrer">
           Final Phase Report
         </a>
         <a href="https://drive.google.com/file/d/1r5LtEdSLQc4cnUzn0rfXzV41SQ9sGi3X/view?usp=sharing" target="_blank" rel="noopener noreferrer">
